@@ -1,144 +1,12 @@
 // import 'package:flutter/material.dart';
-// import 'package:firebase_auth/firebase_auth.dart';
 // import 'package:provider/provider.dart';
+// import 'package:waste_food_management/app/app_routes.dart'; // আপনার রুট পাথ অনুযায়ী চেক করুন
 // import 'package:waste_food_management/core/constants/app_colors.dart';
 // import 'package:waste_food_management/features/auth/presentation/sections/show_aleart.dart';
 // import 'package:waste_food_management/features/auth/provider/generic_auth_provider.dart';
+// import 'package:waste_food_management/features/auth/presentation/screens/generic_information_form_screen.dart';
 // import '../sections/custom_title_select_profile.dart';
 // import '../sections/role_option.dart';
-// import 'generic_information_form_screen.dart';
-//
-// class RoleSelectionScreen extends StatefulWidget {
-//   const RoleSelectionScreen({super.key});
-//
-//   static const String routeName = '/selected_role';
-//
-//   @override
-//   State<RoleSelectionScreen> createState() => _RoleSelectionScreenState();
-// }
-//
-// class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
-//   String? selectedRole;
-//   bool isLoading = false;
-//
-//
-//   Future<void> onContinue() async {
-//     if (selectedRole == null) {
-//       ScaffoldMessenger.of(context).showSnackBar(
-//         const SnackBar(content: Text("Please select a role")),
-//       );
-//       return;
-//     }
-//
-//     setState(() => isLoading = true);
-//
-//     try {
-//       final user = FirebaseAuth.instance.currentUser;
-//       if (user == null) return;
-//
-//       final authProvider =
-//       Provider.of<GenericAuthProvider>(context, listen: false);
-//
-//       await authProvider.saveUserRole(
-//         selectedRole!,
-//       );
-//
-//       if (!mounted) return;
-//
-//       Navigator.pushReplacementNamed(
-//         context,
-//         GenericInformationFormScreen.routeName,
-//       );
-//     } catch (e) {
-//       ShowAlertMessage(
-//         context: context,
-//         title: 'Error',
-//         boldText: 'Authentication Failed',
-//         message:  'Something went wrong',
-//         isSuccess: false
-//       );
-//     debugPrint("Firebase Error: $e");
-//     } finally {
-//     if (mounted) setState(() => isLoading = false);
-//     }
-//   }
-//
-//   @override
-//   Widget build(BuildContext context) {
-//     return Scaffold(
-//       backgroundColor: Colors.white, // Screen blank thakle color white rakhun
-//       body: SafeArea(
-//         child: SingleChildScrollView( // Screen content scrollable hobe
-//           padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 20.0),
-//           child: Column(
-//             crossAxisAlignment: CrossAxisAlignment.stretch,
-//             children: [
-//               const CustomTitleSelectProfile(
-//                 title: "Choose Your Role",
-//                 description: "Select one role to continue",
-//               ),
-//               const SizedBox(height: 40),
-//
-//               RoleOption(
-//                 title: "Donor",
-//                 description: "Donate food to the needful",
-//                 selected: selectedRole == "Donor",
-//                 onTap: () => setState(() => selectedRole = "Donor"),
-//               ),
-//               const SizedBox(height: 16),
-//
-//               RoleOption(
-//                 title: "Receiver",
-//                 description: "Receive food and deliver to the needful",
-//                 selected: selectedRole == "Receiver",
-//                 onTap: () => setState(() => selectedRole = "Receiver"),
-//               ),
-//               const SizedBox(height: 16),
-//
-//               RoleOption(
-//                 title: "Volunteer",
-//                 description: "Help in delivery of food",
-//                 selected: selectedRole == "Volunteer",
-//                 onTap: () => setState(() => selectedRole = "Volunteer"),
-//               ),
-//               const SizedBox(height: 60),
-//
-//               ElevatedButton(
-//                 onPressed: isLoading ? null : onContinue,
-//                 style: ElevatedButton.styleFrom(
-//                   padding: const EdgeInsets.symmetric(vertical: 16),
-//                   backgroundColor: AppColor.green,
-//                   shape: RoundedRectangleBorder(
-//                       borderRadius: BorderRadius.circular(10)),
-//                 ),
-//                 child: isLoading
-//                     ? const SizedBox(
-//                   height: 20,
-//                   width: 20,
-//                   child: CircularProgressIndicator(
-//                       color: Colors.white, strokeWidth: 2),
-//                 )
-//                     : const Text(
-//                   "Continue",
-//                   style: TextStyle(fontSize: 18, color: Colors.white),
-//                 ),
-//               ),
-//             ],
-//           ),
-//         ),
-//       ),
-//     );
-//   }
-// }
-// import 'package:flutter/material.dart';
-// import 'package:firebase_auth/firebase_auth.dart';
-// import 'package:provider/provider.dart';
-// import 'package:waste_food_management/core/constants/app_colors.dart';
-// import 'package:waste_food_management/features/auth/presentation/sections/show_aleart.dart';
-// import 'package:waste_food_management/features/auth/provider/generic_auth_provider.dart';
-// import '../sections/custom_title_select_profile.dart';
-// import '../sections/role_option.dart';
-// import 'generic_information_form_screen.dart';
 //
 // class RoleSelectionScreen extends StatefulWidget {
 //   const RoleSelectionScreen({super.key});
@@ -157,6 +25,7 @@
 //   /// Logic: On Continue Action
 //   /// ===============================
 //   Future<void> onContinue() async {
+//     // ১. ভ্যালিডেশন: রোল সিলেক্ট না করলে এরর দেখাবে
 //     if (selectedRole == null) {
 //       ScaffoldMessenger.of(context).showSnackBar(
 //         const SnackBar(
@@ -171,20 +40,20 @@
 //     setState(() => isLoading = true);
 //
 //     try {
-//       final user = FirebaseAuth.instance.currentUser;
-//       if (user == null) throw Exception("User session expired");
-//
+//       // ২. GenericAuthProvider এর রেফারেন্স নেওয়া
 //       final authProvider = Provider.of<GenericAuthProvider>(context, listen: false);
 //
 //       // ৩. ডাটাবেসে রোল সেভ করা
-//       await authProvider.saveUserRole(selectedRole!);
+//       // এটি আপনার প্রোভাইডারের saveUserRole মেথড কল করবে যা users কালেকশন আপডেট করে
+//       await authProvider.saveUserRole(selectedRole!.toLowerCase());
 //
 //       if (!mounted) return;
 //
-//       // ৫. পরবর্তী পেজে নেভিগেশন
-//       Navigator.pushReplacementNamed(
-//         context,
-//         GenericInformationFormScreen.routeName,
+//       // ৪. পরবর্তী পেজে নেভিগেশন (সাদা স্ক্রিন এড়াতে AppRoutes হেল্পার ব্যবহার করা হয়েছে)
+//       // pushAndRemoveUntil ব্যবহার করা হয়েছে যাতে ইউজার ব্যাক করে আবার রোল সিলেকশনে না আসতে পারে
+//       AppRoutes.pushAndRemoveUntil(
+//           context,
+//           GenericInformationFormScreen.routeName
 //       );
 //
 //     } catch (e) {
@@ -193,10 +62,9 @@
 //           context: context,
 //           title: 'Error',
 //           boldText: 'Update Failed',
-//           message: 'Something went wrong. Please try again.',
+//           message: 'Could not update role. Please check internet connection.',
 //           isSuccess: false
 //       );
-//       debugPrint("Role Selection Error: $e");
 //     } finally {
 //       if (mounted) {
 //         setState(() => isLoading = false);
@@ -206,15 +74,21 @@
 //
 //   @override
 //   Widget build(BuildContext context) {
+//     final size = MediaQuery.of(context).size;
+//
 //     return Scaffold(
 //       backgroundColor: Colors.white,
 //       body: SafeArea(
 //         child: SingleChildScrollView(
 //           physics: const BouncingScrollPhysics(),
-//           padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 20.0),
+//           padding: EdgeInsets.symmetric(
+//             horizontal: size.width * 0.06,
+//             vertical: 20.0,
+//           ),
 //           child: Column(
 //             crossAxisAlignment: CrossAxisAlignment.stretch,
 //             children: [
+//               SizedBox(height: size.height * 0.05),
 //               const CustomTitleSelectProfile(
 //                 title: "Choose Your Role",
 //                 description: "Select one role to continue",
@@ -222,31 +96,17 @@
 //               const SizedBox(height: 40),
 //
 //               // Donor Option
-//               RoleOption(
-//                 title: "Donor",
-//                 description: "Donate food to the needful",
-//                 selected: selectedRole == "Donor",
-//                 onTap: isLoading ? null : () => setState(() => selectedRole = "Donor"),
-//               ),
+//               _buildRoleItem("Donor", "Donate food to the needful"),
 //               const SizedBox(height: 16),
 //
 //               // Receiver Option
-//               RoleOption(
-//                 title: "Receiver",
-//                 description: "Receive food and deliver to the needful",
-//                 selected: selectedRole == "Receiver",
-//                 onTap: isLoading ? null : () => setState(() => selectedRole = "Receiver"),
-//               ),
+//               _buildRoleItem("Receiver", "Receive food and deliver to the needful"),
 //               const SizedBox(height: 16),
 //
 //               // Volunteer Option
-//               RoleOption(
-//                 title: "Volunteer",
-//                 description: "Help in delivery of food",
-//                 selected: selectedRole == "Volunteer",
-//                 onTap: isLoading ? null : () => setState(() => selectedRole = "Volunteer"),
-//               ),
-//               const SizedBox(height: 60),
+//               _buildRoleItem("Volunteer", "Help in delivery of food"),
+//
+//               SizedBox(height: size.height * 0.1),
 //
 //               // Continue Button
 //               ElevatedButton(
@@ -256,7 +116,7 @@
 //                   backgroundColor: AppColor.green,
 //                   disabledBackgroundColor: AppColor.green.withOpacity(0.6),
 //                   shape: RoundedRectangleBorder(
-//                     borderRadius: BorderRadius.circular(10),
+//                     borderRadius: BorderRadius.circular(12),
 //                   ),
 //                   elevation: 0,
 //                 ),
@@ -278,28 +138,38 @@
 //                   ),
 //                 ),
 //               ),
+//               const SizedBox(height: 20),
 //             ],
 //           ),
 //         ),
 //       ),
 //     );
 //   }
+//
+//   Widget _buildRoleItem(String title, String desc) {
+//     return RoleOption(
+//       title: title,
+//       description: desc,
+//       selected: selectedRole == title,
+//       onTap: isLoading ? null : () => setState(() => selectedRole = title),
+//     );
+//   }
 // }
 
 
+
 import 'package:flutter/material.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:provider/provider.dart';
+import 'package:waste_food_management/app/app_routes.dart';
 import 'package:waste_food_management/core/constants/app_colors.dart';
 import 'package:waste_food_management/features/auth/presentation/sections/show_aleart.dart';
 import 'package:waste_food_management/features/auth/provider/generic_auth_provider.dart';
+import 'package:waste_food_management/features/auth/presentation/screens/generic_information_form_screen.dart';
 import '../sections/custom_title_select_profile.dart';
 import '../sections/role_option.dart';
-import 'generic_information_form_screen.dart';
 
 class RoleSelectionScreen extends StatefulWidget {
   const RoleSelectionScreen({super.key});
-
   static const String routeName = '/selected_role';
 
   @override
@@ -310,18 +180,10 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
   String? selectedRole;
   bool isLoading = false;
 
-  /// ===============================
-  /// Logic: On Continue Action
-  /// ===============================
   Future<void> onContinue() async {
-    // ১. ভ্যালিডেশন: রোল সিলেক্ট না করলে এরর দেখাবে
     if (selectedRole == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text("Please select a role to continue"),
-          backgroundColor: Colors.redAccent,
-          behavior: SnackBarBehavior.floating,
-        ),
+        const SnackBar(content: Text("Please select a role to continue")),
       );
       return;
     }
@@ -329,21 +191,17 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
     setState(() => isLoading = true);
 
     try {
-      final user = FirebaseAuth.instance.currentUser;
-      if (user == null) throw Exception("User session expired");
-
-      // ২. GenericAuthProvider এর রেফারেন্স নেওয়া
       final authProvider = Provider.of<GenericAuthProvider>(context, listen: false);
 
-      // ৩. ডাটাবেসে রোল সেভ করা (lowercase এ সেভ করা ভালো প্র্যাকটিস)
+      // ডাটাবেসে রোল সেভ করা
       await authProvider.saveUserRole(selectedRole!.toLowerCase());
 
       if (!mounted) return;
 
-      // ৪. পরবর্তী পেজে (Information Form) নেভিগেশন
-      Navigator.pushReplacementNamed(
-        context,
-        GenericInformationFormScreen.routeName,
+      // ✅ সরাসরি AppRoutes এর হেল্পার ব্যবহার করে নেভিগেশন
+      AppRoutes.pushAndRemoveUntil(
+          context,
+          GenericInformationFormScreen.routeName
       );
 
     } catch (e) {
@@ -352,25 +210,22 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
           context: context,
           title: 'Error',
           boldText: 'Update Failed',
-          message: 'Something went wrong. Please try again.',
+          message: e.toString(),
           isSuccess: false
       );
-      debugPrint("Role Selection Error: $e");
     } finally {
-      if (mounted) {
-        setState(() => isLoading = false);
-      }
+      if (mounted) setState(() => isLoading = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final size = MediaQuery.of(context).size;
     return Scaffold(
       backgroundColor: Colors.white,
       body: SafeArea(
         child: SingleChildScrollView(
-          physics: const BouncingScrollPhysics(),
-          padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 20.0),
+          padding: EdgeInsets.symmetric(horizontal: size.width * 0.06, vertical: 20.0),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -379,68 +234,36 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
                 description: "Select one role to continue",
               ),
               const SizedBox(height: 40),
-
-              // Donor Option
-              RoleOption(
-                title: "Donor",
-                description: "Donate food to the needful",
-                selected: selectedRole == "Donor",
-                onTap: isLoading ? null : () => setState(() => selectedRole = "Donor"),
-              ),
+              _buildRoleItem("Donor", "Donate food to the needful"),
               const SizedBox(height: 16),
-
-              // Receiver Option
-              RoleOption(
-                title: "Receiver",
-                description: "Receive food and deliver to the needful",
-                selected: selectedRole == "Receiver",
-                onTap: isLoading ? null : () => setState(() => selectedRole = "Receiver"),
-              ),
+              _buildRoleItem("Receiver", "Receive food and deliver to the needful"),
               const SizedBox(height: 16),
-
-              // Volunteer Option
-              RoleOption(
-                title: "Volunteer",
-                description: "Help in delivery of food",
-                selected: selectedRole == "Volunteer",
-                onTap: isLoading ? null : () => setState(() => selectedRole = "Volunteer"),
-              ),
-              const SizedBox(height: 60),
-
-              // Continue Button
+              _buildRoleItem("Volunteer", "Help in delivery of food"),
+              SizedBox(height: size.height * 0.1),
               ElevatedButton(
                 onPressed: isLoading ? null : onContinue,
                 style: ElevatedButton.styleFrom(
                   padding: const EdgeInsets.symmetric(vertical: 16),
                   backgroundColor: AppColor.green,
-                  disabledBackgroundColor: AppColor.green.withOpacity(0.6),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  elevation: 0,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                 ),
                 child: isLoading
-                    ? const SizedBox(
-                  height: 24,
-                  width: 24,
-                  child: CircularProgressIndicator(
-                    color: Colors.white,
-                    strokeWidth: 2.5,
-                  ),
-                )
-                    : const Text(
-                  "Continue",
-                  style: TextStyle(
-                    fontSize: 18,
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
+                    ? const SizedBox(height: 24, width: 24, child: CircularProgressIndicator(color: Colors.white))
+                    : const Text("Continue", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
               ),
             ],
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildRoleItem(String title, String desc) {
+    return RoleOption(
+      title: title,
+      description: desc,
+      selected: selectedRole == title,
+      onTap: isLoading ? null : () => setState(() => selectedRole = title),
     );
   }
 }

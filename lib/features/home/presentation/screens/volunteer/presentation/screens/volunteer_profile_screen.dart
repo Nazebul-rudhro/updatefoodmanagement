@@ -24,10 +24,11 @@ class VolunteerProfileScreen extends StatefulWidget {
 
 class _VolunteerProfileScreenState extends State<VolunteerProfileScreen> {
 
+  // ১. সরাসরি userData থেকে টাস্ক কাউন্ট নেওয়া (ম্যাপ ছাড়া)
   void _showRewards() {
     final authProvider = Provider.of<GenericAuthProvider>(context, listen: false);
-    final profile = authProvider.userData?['profile'] as Map<String, dynamic>? ?? {};
-    final dynamic activityCount = profile['totalTasks'] ?? 0;
+    // সরাসরি userData থেকে ডেটা নেওয়া হচ্ছে
+    final dynamic activityCount = authProvider.userData?['totalTasks'] ?? 0;
 
     showModalBottomSheet(
       context: context,
@@ -49,31 +50,83 @@ class _VolunteerProfileScreenState extends State<VolunteerProfileScreen> {
     );
   }
 
+  // ২. 'users' কালেকশন থেকে পার্সোনাল ডিটেইলস ফেচ করা
+  // Future<void> _showPersonalDetails() async {
+  //   final authProvider = Provider.of<GenericAuthProvider>(context, listen: false);
+  //   final String? uid = authProvider.user?.uid;
+  //   if (uid == null) return;
+  //
+  //   _showLoading();
+  //   try {
+  //     // কালেকশন নাম 'users' এ পরিবর্তন করা হয়েছে
+  //     final userDoc = await FirebaseFirestore.instance
+  //         .collection('users')
+  //         .doc(uid)
+  //         .get();
+  //
+  //     if (!mounted) return;
+  //     _hideLoading();
+  //
+  //     if (userDoc.exists && userDoc.data() != null) {
+  //       showDialog(
+  //           context: context,
+  //           builder: (context) => UserInfoDialog(data: userDoc.data()!)
+  //       );
+  //     } else {
+  //       _showSnackBar("Profile data not found in 'users' collection.");
+  //     }
+  //   } catch (e) {
+  //     if (!mounted) return;
+  //     _hideLoading();
+  //     _showSnackBar("Error loading profile: $e");
+  //   }
+  // }
+
   Future<void> _showPersonalDetails() async {
     final authProvider = Provider.of<GenericAuthProvider>(context, listen: false);
     final String? uid = authProvider.user?.uid;
-    if (uid == null) return;
+
+    if (uid == null) {
+      _showSnackBar("User not logged in.");
+      return;
+    }
 
     _showLoading();
+
     try {
-      final userDoc = await FirebaseFirestore.instance.collection('accounts').doc(uid).get();
+      // 'users' কালেকশন থেকে সরাসরি ডকুমেন্ট গেট করা
+      final userDoc = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(uid)
+          .get();
+
+      // Context চেক: এসিঙ্ক অপারেশনের পর স্ক্রিন বন্ধ হয়ে গেলে পপ করা যাবে না
       if (!mounted) return;
       _hideLoading();
 
-      if (userDoc.exists && userDoc.data() != null) {
-        showDialog(
+      if (userDoc.exists) {
+        final userData = userDoc.data();
+        if (userData != null) {
+          showDialog(
             context: context,
-            builder: (context) => UserInfoDialog(data: userDoc.data()!)
-        );
+            builder: (context) => UserInfoDialog(data: userData),
+          );
+        }
       } else {
-        _showSnackBar("Profile data not found.");
+        _showSnackBar("Profile data not found in users collection.");
       }
     } catch (e) {
       if (!mounted) return;
       _hideLoading();
-      _showSnackBar("Error loading profile");
+      debugPrint("Firestore Error: $e"); // কনসোলে এরর দেখার জন্য
+      _showSnackBar("Could not load profile. Please try again.");
     }
   }
+
+
+
+
+
 
   Future<void> _handleLogout() async {
     _showLoading();
@@ -118,9 +171,6 @@ class _VolunteerProfileScreenState extends State<VolunteerProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // ডার্ক মোড চেক
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
     final List<ProfileOptionItem> volunteerOptions = [
       ProfileOptionItem(
           title: "Personal Info",
@@ -137,14 +187,6 @@ class _VolunteerProfileScreenState extends State<VolunteerProfileScreen> {
           icon: Icons.settings_outlined,
           onTap: _showSettings
       ),
-      // ProfileOptionItem(
-      //     title: "Help & Support",
-      //     icon: Icons.help_outline,
-      //     onTap: () => _showSnackBar("Support feature coming soon!")
-      // ),
-
-
-
       ProfileOptionItem(
           title: "Help & Support",
           icon: Icons.help_outline,
@@ -158,7 +200,6 @@ class _VolunteerProfileScreenState extends State<VolunteerProfileScreen> {
     ];
 
     return Scaffold(
-      // backgroundColor এখন থিম অনুযায়ী চেঞ্জ হবে
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: SafeArea(
         child: SingleChildScrollView(

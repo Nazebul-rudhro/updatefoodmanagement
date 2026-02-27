@@ -130,9 +130,9 @@ import '../../../../app/app_theme.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../sections/header_section.dart';
 import '../sections/info_cards_section.dart';
-import '../sections/myposts_tab_section.dart';
+import 'donor/presentation/screens/section/myposts_tab_section.dart';
 import '../sections/donation_history_section.dart';
-import '../sections/donor_recent_section.dart';
+import 'donor/presentation/screens/section/donor_recent_section.dart';
 import '../../../auth/data/model/donation_history_model.dart';
 import 'donor/presentation/screens/food_donation_list_screen.dart';
 

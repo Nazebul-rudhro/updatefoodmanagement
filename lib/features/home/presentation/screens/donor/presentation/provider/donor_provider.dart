@@ -1,9 +1,9 @@
-//
 // import 'package:cloud_firestore/cloud_firestore.dart';
 // import 'package:firebase_auth/firebase_auth.dart';
 // import 'package:flutter/foundation.dart';
 // import 'package:image_picker/image_picker.dart';
 // import '../../../../../../../services/cloudinary_service.dart';
+// import '../../../../../../../../services/notification_service.dart';
 //
 // class DonorProvider extends ChangeNotifier {
 //   final FirebaseAuth _auth = FirebaseAuth.instance;
@@ -15,11 +15,12 @@
 //   List<Map<String, dynamic>> receiverRequests = [];
 //   List<Map<String, dynamic>> approvedRequests = [];
 //
+//   // ১. পেন্ডিং এবং অ্যাপ্রুভড রিকোয়েস্ট রিয়েল-টাইমে দেখা
 //   void fetchAllRequests() {
 //     final user = _auth.currentUser;
 //     if (user == null) return;
 //
-//     // ১. রিসিভারের পেন্ডিং রিকোয়েস্ট
+//     // পেন্ডিং রিকোয়েস্ট লিসেনার
 //     _db.collection('requests')
 //         .where('donorId', isEqualTo: user.uid)
 //         .where('status', isEqualTo: 'pending')
@@ -28,52 +29,121 @@
 //       notifyListeners();
 //     });
 //
-//     // ২. অ্যাপ্রুভড এবং ডেলিভারি লিস্ট
+//     // অ্যাপ্রুভড এবং ডেলিভারি প্রসেসে থাকা রিকোয়েস্ট লিসেনার
 //     _db.collection('requests')
 //         .where('donorId', isEqualTo: user.uid)
-//         .where('status', whereIn: ['approved', 'delivered', 'ongoing'])
+//         .where('status', whereIn: ['approved', 'ongoing', 'delivered', 'completed'])
 //         .snapshots().listen((snapshot) {
 //       approvedRequests = snapshot.docs.map((doc) => {"requestId": doc.id, ...doc.data()}).toList();
 //       notifyListeners();
 //     });
 //   }
 //
-//   // ✅ ডোনার যখন ভলান্টিয়ার অ্যাসাইন করবে (আপনার নতুন লজিক)
-//   Future<void> assignVolunteer(String requestId, String volunteerId, String volunteerName) async {
+//   // ২. নতুন খাবার পোস্ট করা (ID রিটার্ন করে)
+//   Future<String?> submitPost({
+//     required String donorId,
+//     required String contactPerson,
+//     required String donorPhone,
+//     required String donorEmail,
+//     required String foodName,
+//     required String foodType,
+//     required String foodCondition,
+//     required bool isPartial,
+//     required String estimatePersons,
+//     required String quantity,
+//     required String pickupTime,
+//     required String pickupAddress,
+//     required String description,
+//     required DateTime expiryDate,
+//   }) async {
+//     _setLoading(true);
 //     try {
-//       await _db.collection('requests').doc(requestId).update({
-//         'volunteerId': volunteerId,
-//         'volunteerName': volunteerName,
-//         'status': 'delivered',        // ডোনারের কাজ শেষ
-//         'deliverystatus': 'pending',  // ভলান্টিয়ার এখনো পিকআপ করেনি
-//         'assignedAt': FieldValue.serverTimestamp(),
+//       List<String> imageUrls = [];
+//       if (selectedImages.isNotEmpty) {
+//         imageUrls = await CloudinaryService.uploadImages(selectedImages);
+//       }
+//
+//       final DocumentReference postRef = _db.collection('posts').doc();
+//       final String postId = postRef.id;
+//
+//       await postRef.set({
+//         'postId': postId,
+//         'donorId': donorId,
+//         'contactPerson': contactPerson,
+//         'donorPhone': donorPhone,
+//         'donorEmail': donorEmail,
+//         'foodName': foodName,
+//         'foodType': foodType,
+//         'foodCondition': foodCondition,
+//         'isPartial': isPartial,
+//         'estimatePersons': estimatePersons,
+//         'remainingPersons': estimatePersons,
+//         'quantity': quantity,
+//         'pickupTime': pickupTime,
+//         'expiryDate': Timestamp.fromDate(expiryDate),
+//         'pickupAddress': pickupAddress,
+//         'description': description,
+//         'imageUrls': imageUrls,
+//         'status': 'available',
+//         'isClaimed': false,
+//         'createdAt': FieldValue.serverTimestamp(),
 //       });
+//
+//       await NotificationService.sendGlobalDonationNotification(
+//         foodName: foodName,
+//         address: pickupAddress,
+//         postId: postId,
+//       );
+//
+//       selectedImages.clear();
+//       _setLoading(false);
+//       return postId;
 //     } catch (e) {
-//       debugPrint("Assign Volunteer Error: $e");
+//       debugPrint("Post Submit Error: $e");
+//       _setLoading(false);
+//       return null;
 //     }
 //   }
 //
-//   Future<void> handleRequest(String requestId, String postId, String action) async {
+//   // ৩. রিসিভারের রিকোয়েস্ট হ্যান্ডেল করা (Approve/Reject)
+//   Future<void> handleRequest({
+//     required String requestId,
+//     required String postId,
+//     required String action,
+//     required String receiverId,
+//     required String foodName,
+//     int requestedPersons = 0
+//   }) async {
 //     try {
 //       WriteBatch batch = _db.batch();
 //       DocumentReference reqRef = _db.collection('requests').doc(requestId);
 //       DocumentReference postRef = _db.collection('posts').doc(postId);
 //
 //       if (action == 'approved') {
+//         DocumentSnapshot postSnap = await postRef.get();
+//         if (!postSnap.exists) return;
+//         var postData = postSnap.data() as Map<String, dynamic>;
+//
+//         int currentRemaining = int.tryParse(postData['remainingPersons'].toString()) ?? 0;
+//         bool isPartial = postData['isPartial'] ?? false;
+//
+//         if (isPartial) {
+//           int newRemaining = currentRemaining - requestedPersons;
+//           batch.update(postRef, {
+//             'remainingPersons': (newRemaining < 0 ? 0 : newRemaining).toString(),
+//             'status': newRemaining <= 0 ? 'claimed' : 'available',
+//             'isClaimed': newRemaining <= 0
+//           });
+//         } else {
+//           batch.update(postRef, {'remainingPersons': "0", 'status': 'claimed', 'isClaimed': true});
+//         }
+//
 //         batch.update(reqRef, {
 //           'status': 'approved',
-//           'deliverystatus': 'none',
-//           'approvedAt': FieldValue.serverTimestamp()
+//           'approvedAt': FieldValue.serverTimestamp(),
+//           'deliveryStatus': 'pending',
+//           'receiverId': receiverId
 //         });
-//         batch.update(postRef, {'status': 'claimed'});
-//
-//         final others = await _db.collection('requests')
-//             .where('postId', isEqualTo: postId)
-//             .where('status', isEqualTo: 'pending').get();
-//
-//         for (var doc in others.docs) {
-//           if (doc.id != requestId) batch.update(doc.reference, {'status': 'rejected'});
-//         }
 //       } else {
 //         batch.update(reqRef, {'status': 'rejected'});
 //       }
@@ -83,44 +153,54 @@
 //     }
 //   }
 //
-//   // --- Image & Post Methods ---
+//   // ৪. ভলান্টিয়ার অ্যাসাইন করা (FIXED)
+//   Future<bool> assignVolunteer(String requestId, String volunteerId, String volunteerName) async {
+//     if (requestId.isEmpty) {
+//       debugPrint("Error: Request ID is empty");
+//       return false;
+//     }
+//
+//     try {
+//       _setLoading(true);
+//       await _db.collection('requests').doc(requestId).update({
+//         'volunteerId': volunteerId,
+//         'volunteerName': volunteerName,
+//         'deliveryStatus': 'ongoing',
+//         'status': 'ongoing', // ভলান্টিয়ার নেওয়ার পর স্ট্যাটাস ongoing হয়ে যাবে
+//         'handoverAt': FieldValue.serverTimestamp(),
+//       });
+//
+//       _setLoading(false);
+//       notifyListeners();
+//       return true;
+//     } catch (e) {
+//       debugPrint("Assign Volunteer Error: $e");
+//       _setLoading(false);
+//       return false;
+//     }
+//   }
+//
+//   // ৫. ইমেজ পিকিং এবং অন্যান্য
+//   void _setLoading(bool val) {
+//     isLoading = val;
+//     notifyListeners();
+//   }
+//
 //   Future<void> pickImages() async {
 //     try {
 //       final List<XFile>? images = await _picker.pickMultiImage(imageQuality: 70);
-//       if (images != null) { selectedImages.addAll(images); notifyListeners(); }
-//     } catch (e) { debugPrint(e.toString()); }
+//       if (images != null) {
+//         selectedImages.addAll(images);
+//         notifyListeners();
+//       }
+//     } catch (e) {
+//       debugPrint("Image Pick Error: $e");
+//     }
 //   }
 //
 //   void removeImage(int index) {
 //     selectedImages.removeAt(index);
 //     notifyListeners();
-//   }
-//
-//   Future<void> submitPost({
-//     required String foodName, required String foodType,
-//     required String foodCondition, required String estimatePersons,
-//     required String quantity, required String pickupTime,
-//     required String pickupAddress, required String description,
-//     required DateTime expiryDate,
-//   }) async {
-//     if (selectedImages.isEmpty) throw "Images required";
-//     isLoading = true; notifyListeners();
-//     try {
-//       final user = _auth.currentUser;
-//       final List<String> imageUrls = await CloudinaryService.uploadImages(selectedImages);
-//       final postRef = _db.collection('posts').doc();
-//
-//       await postRef.set({
-//         'postId': postRef.id, 'donorId': user!.uid,
-//         'foodName': foodName, 'foodType': foodType,
-//         'foodCondition': foodCondition, 'estimatePersons': estimatePersons,
-//         'quantity': quantity, 'pickupTime': pickupTime,
-//         'expiryDate': Timestamp.fromDate(expiryDate), 'pickupAddress': pickupAddress,
-//         'description': description, 'imageUrls': imageUrls,
-//         'status': 'available', 'createdAt': FieldValue.serverTimestamp(),
-//       });
-//       selectedImages.clear();
-//     } finally { isLoading = false; notifyListeners(); }
 //   }
 // }
 
@@ -131,6 +211,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../../../../../../services/cloudinary_service.dart';
+import '../../../../../../../../services/notification_service.dart';
 
 class DonorProvider extends ChangeNotifier {
   final FirebaseAuth _auth = FirebaseAuth.instance;
@@ -142,11 +223,12 @@ class DonorProvider extends ChangeNotifier {
   List<Map<String, dynamic>> receiverRequests = [];
   List<Map<String, dynamic>> approvedRequests = [];
 
+  // ১. ডাটা রিফ্রেশ এবং লিসেনার সেটআপ
   void fetchAllRequests() {
     final user = _auth.currentUser;
     if (user == null) return;
 
-    // ১. রিসিভারের পাঠানো পেন্ডিং রিকোয়েস্ট (যা ডোনার এখনো এক্সেপ্ট করেনি)
+    // পেন্ডিং রিকোয়েস্ট (Status: pending)
     _db.collection('requests')
         .where('donorId', isEqualTo: user.uid)
         .where('status', isEqualTo: 'pending')
@@ -155,101 +237,55 @@ class DonorProvider extends ChangeNotifier {
       notifyListeners();
     });
 
-    // ২. অ্যাপ্রুভড এবং ডেলিভারি লিস্ট (যা প্রসেসিংয়ে আছে বা শেষ হয়েছে)
+    // অ্যাপ্রুভড এবং ডেলিভারি প্রসেসে থাকা রিকোয়েস্ট (Status: approved, ongoing, completed)
     _db.collection('requests')
         .where('donorId', isEqualTo: user.uid)
-        .where('status', whereIn: ['approved', 'delivered', 'ongoing', 'completed'])
+        .where('status', whereIn: ['approved', 'ongoing', 'completed'])
         .snapshots().listen((snapshot) {
       approvedRequests = snapshot.docs.map((doc) => {"requestId": doc.id, ...doc.data()}).toList();
       notifyListeners();
     });
   }
 
-  // ✅ ডোনার যখন ভলান্টিয়ারকে হ্যান্ডওভার করবে
-  Future<void> assignVolunteer(String requestId, String volunteerId, String volunteerName) async {
-    try {
-      await _db.collection('requests').doc(requestId).update({
-        'volunteerId': volunteerId,
-        'volunteerName': volunteerName,
-        'status': 'delivered',        // ডোনারের সাইড থেকে কাজ শেষ
-        'deliverystatus': 'pending',  // ভলান্টিয়ারের সাইড থেকে এখন 'To Pickup' মোডে আছে
-        'assignedAt': FieldValue.serverTimestamp(),
-      });
-    } catch (e) {
-      debugPrint("Assign Volunteer Error: $e");
-    }
-  }
-
-  // ✅ ডোনার যখন রিসিভারের রিকোয়েস্ট Approve বা Reject করবে
-  Future<void> handleRequest(String requestId, String postId, String action) async {
-    try {
-      WriteBatch batch = _db.batch();
-      DocumentReference reqRef = _db.collection('requests').doc(requestId);
-      DocumentReference postRef = _db.collection('posts').doc(postId);
-
-      if (action == 'approved') {
-        batch.update(reqRef, {
-          'status': 'approved',
-          'deliverystatus': 'none', // এখনো কোনো ভলান্টিয়ার নেই
-          'approvedAt': FieldValue.serverTimestamp()
-        });
-        batch.update(postRef, {'status': 'claimed'});
-
-        // ঐ একই পোস্টের অন্য সব পেন্ডিং রিকোয়েস্টগুলো অটোমেটিক রিজেক্ট করে দেওয়া
-        final others = await _db.collection('requests')
-            .where('postId', isEqualTo: postId)
-            .where('status', isEqualTo: 'pending').get();
-
-        for (var doc in others.docs) {
-          if (doc.id != requestId) batch.update(doc.reference, {'status': 'rejected'});
-        }
-      } else {
-        batch.update(reqRef, {'status': 'rejected'});
-      }
-      await batch.commit();
-    } catch (e) {
-      debugPrint("Handle Request Error: $e");
-    }
-  }
-
-  // --- Image & Post Methods ---
-  Future<void> pickImages() async {
-    try {
-      final List<XFile>? images = await _picker.pickMultiImage(imageQuality: 70);
-      if (images != null) {
-        selectedImages.addAll(images);
-        notifyListeners();
-      }
-    } catch (e) { debugPrint(e.toString()); }
-  }
-
-  void removeImage(int index) {
-    selectedImages.removeAt(index);
-    notifyListeners();
-  }
-
-  Future<void> submitPost({
-    required String foodName, required String foodType,
-    required String foodCondition, required String estimatePersons,
-    required String quantity, required String pickupTime,
-    required String pickupAddress, required String description,
+  // ২. নতুন খাবার পোস্ট করা
+  Future<String?> submitPost({
+    required String donorId,
+    required String contactPerson,
+    required String donorPhone,
+    required String donorEmail,
+    required String foodName,
+    required String foodType,
+    required String foodCondition,
+    required bool isPartial,
+    required String estimatePersons,
+    required String quantity,
+    required String pickupTime,
+    required String pickupAddress,
+    required String description,
     required DateTime expiryDate,
   }) async {
-    if (selectedImages.isEmpty) throw "Images required";
-    isLoading = true;
-    notifyListeners();
+    _setLoading(true);
     try {
-      final user = _auth.currentUser;
-      final List<String> imageUrls = await CloudinaryService.uploadImages(selectedImages);
-      final postRef = _db.collection('posts').doc();
+      List<String> imageUrls = [];
+      if (selectedImages.isNotEmpty) {
+        imageUrls = await CloudinaryService.uploadImages(selectedImages);
+      }
+
+      final DocumentReference postRef = _db.collection('posts').doc();
+      final String postId = postRef.id;
 
       await postRef.set({
-        'postId': postRef.id,
-        'donorId': user!.uid,
+        'postId': postId,
+        'donorId': donorId,
+        'contactPerson': contactPerson,
+        'donorPhone': donorPhone,
+        'donorEmail': donorEmail,
         'foodName': foodName,
         'foodType': foodType,
         'foodCondition': foodCondition,
+        'isPartial': isPartial,
         'estimatePersons': estimatePersons,
+        'remainingPersons': estimatePersons,
         'quantity': quantity,
         'pickupTime': pickupTime,
         'expiryDate': Timestamp.fromDate(expiryDate),
@@ -257,12 +293,124 @@ class DonorProvider extends ChangeNotifier {
         'description': description,
         'imageUrls': imageUrls,
         'status': 'available',
+        'isClaimed': false,
         'createdAt': FieldValue.serverTimestamp(),
       });
+
+      // গ্লোবাল নোটিফিকেশন পাঠানো
+      await NotificationService.sendGlobalDonationNotification(
+        foodName: foodName,
+        address: pickupAddress,
+        postId: postId,
+      );
+
       selectedImages.clear();
-    } finally {
-      isLoading = false;
-      notifyListeners();
+      _setLoading(false);
+      return postId;
+    } catch (e) {
+      debugPrint("Post Submit Error: $e");
+      _setLoading(false);
+      return null;
     }
+  }
+
+  // ৩. রিসিভারের রিকোয়েস্ট হ্যান্ডেল করা (Approve/Reject)
+  // এটি ভলান্টিয়ারের জন্য ডাটা ওপেন করে দেয়
+  Future<void> handleRequest({
+    required String requestId,
+    required String postId,
+    required String action,
+    required String receiverId,
+    required String foodName,
+    int requestedPersons = 0
+  }) async {
+    try {
+      WriteBatch batch = _db.batch();
+      DocumentReference reqRef = _db.collection('requests').doc(requestId);
+      DocumentReference postRef = _db.collection('posts').doc(postId);
+
+      if (action == 'approved') {
+        DocumentSnapshot postSnap = await postRef.get();
+        if (!postSnap.exists) return;
+        var postData = postSnap.data() as Map<String, dynamic>;
+
+        int currentRemaining = int.tryParse(postData['remainingPersons'].toString()) ?? 0;
+        bool isPartial = postData['isPartial'] ?? false;
+
+        // পোস্টের কোয়ান্টিটি আপডেট
+        if (isPartial) {
+          int newRemaining = currentRemaining - requestedPersons;
+          batch.update(postRef, {
+            'remainingPersons': (newRemaining < 0 ? 0 : newRemaining).toString(),
+            'status': newRemaining <= 0 ? 'claimed' : 'available',
+            'isClaimed': newRemaining <= 0
+          });
+        } else {
+          batch.update(postRef, {'remainingPersons': "0", 'status': 'claimed', 'isClaimed': true});
+        }
+
+        // রিকোয়েস্ট আপডেট (যাতে ভলান্টিয়ার দেখতে পায়)
+        batch.update(reqRef, {
+          'status': 'approved', // এই স্ট্যাটাসটিই ভলান্টিয়ারকে Available ট্যাবে দেখাবে
+          'approvedAt': FieldValue.serverTimestamp(),
+          'deliveryStatus': 'pending',
+          'volunteerId': null, // নিশ্চিত করা যে ভলান্টিয়ার আইডি নাল আছে
+          'receiverId': receiverId
+        });
+      } else {
+        batch.update(reqRef, {'status': 'rejected'});
+      }
+      await batch.commit();
+      notifyListeners();
+    } catch (e) {
+      debugPrint("Handle Request Error: $e");
+    }
+  }
+
+  // ৪. ডোনার যদি নিজে কোনো ভলান্টিয়ারকে হ্যান্ডওভার করতে চায়
+  Future<bool> assignVolunteer(String requestId, String volunteerId, String volunteerName) async {
+    if (requestId.isEmpty) return false;
+
+    try {
+      _setLoading(true);
+      await _db.collection('requests').doc(requestId).update({
+        'volunteerId': volunteerId,
+        'volunteerName': volunteerName,
+        'deliveryStatus': 'pending',
+        'status': 'ongoing', // সরাসরি অনগোয়িং এ চলে যাবে
+        'handoverAt': FieldValue.serverTimestamp(),
+      });
+
+      _setLoading(false);
+      notifyListeners();
+      return true;
+    } catch (e) {
+      debugPrint("Assign Volunteer Error: $e");
+      _setLoading(false);
+      return false;
+    }
+  }
+
+  // ৫. হেল্পার মেথড এবং ইমেজ পিকার
+  void _setLoading(bool val) {
+    isLoading = val;
+    notifyListeners();
+  }
+
+  Future<void> pickImages() async {
+    try {
+      final List<XFile>? images = await _picker.pickMultiImage(imageQuality: 70);
+      if (images != null) {
+        selectedImages.addAll(images);
+        notifyListeners();
+      }
+    } catch (e) {
+      debugPrint("Image Pick Error: $e");
+    }
+  }
+
+  void removeImage(int index) {
+    selectedImages.removeAt(index);
+    notifyListeners();
   }
 }
